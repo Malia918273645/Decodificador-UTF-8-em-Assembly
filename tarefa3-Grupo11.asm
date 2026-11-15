@@ -10,8 +10,25 @@
 ;   ld tarefa3.o -o tarefa3
 ; ============================================================
 
-; ===== convencao de chamada =====
-
+; ===== convenção de chamada =====
+; Parâmetros: todos pela pilha, 8 bytes cada, empilhados na ORDEM INVERSA
+;             do protótipo (LIFO - Last in, First Out)
+; Retorno:    em RAX.
+; Chamador (caller):   push param2          ; último parâmetro primeiro
+;             push param1          ; primeiro parâmetro por último
+;             call funcao
+;             add rsp, 16          ; o CHAMADOR libera a pilha (N params x 8)
+; Dentro da função, após "push rbp / mov rbp, rsp":
+;             [rbp+16] = param1
+;             [rbp+24] = param2
+;             [rbp+32] = param3 ...
+; Preservados pelo callee: rbx, rbp, rsp, r12, r13, r14, r15
+; Livres (caller salva se precisar): rax, rdi, rsi, rdx, rcx, r8-r11
+; ATENÇÃO: syscall destrói RCX e R11 (e devolve o resultado em RAX).
+; Prólogo:    push rbp
+;             mov  rbp, rsp
+; Epílogo:    pop  rbp
+;             ret
 
 ; ===== constantes =====
 SYS_READ equ 0 ; números dos pedidos ao Linux (syscall)
