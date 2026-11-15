@@ -14,7 +14,7 @@
 ; Parâmetros: todos pela pilha, 8 bytes cada, empilhados na ORDEM INVERSA
 ;             do protótipo (LIFO - Last in, First Out)
 ; Retorno:    em RAX.
-; Chamador (caller):   push param2          ; último parâmetro primeiro
+; Chamador:   push param2          ; último parâmetro primeiro
 ;             push param1          ; primeiro parâmetro por último
 ;             call funcao
 ;             add rsp, 16          ; o CHAMADOR libera a pilha (N params x 8)
@@ -92,7 +92,7 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 ; ===== decodifica_utf8 =====
 
 
-; ===== _start =====
+; ===== _start e fim_programa =====
 
 _start:
     ; TODO: solicitar e ler nome do arquivo de entrada
@@ -104,3 +104,9 @@ _start:
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     ; TODO: fechar os arquivos e encerrar com sys_exit
     jmp fim_programa
+
+; fim_programa: encerra o processo com código de saída 0
+fim_programa:
+    mov rax, SYS_EXIT          
+    xor rdi, rdi                ; código de saída = 0
+    syscall
