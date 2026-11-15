@@ -1,10 +1,31 @@
 ; ===== cabecalho =====
-
+; ============================================================
+; Tarefa 3 - Grupo 11
+; Integrantes: Isabela Neves Gonella, Jorge Carneiro Silva Junior, 
+;              Maria Júlia Costa de Lima, Millena Nunes Cupolillo
+; Programa: lê um arquivo UTF-8 e grava o code point de cada
+;           caractere em hexadecimal (um por linha).
+; Como montar: use o Makefile (make) ou, manualmente:
+;   nasm -f elf64 tarefa3-Grupo11.asm -o tarefa3.o
+;   ld tarefa3.o -o tarefa3
+; ============================================================
 
 ; ===== convencao de chamada =====
 
 
 ; ===== constantes =====
+SYS_READ equ 0 ; números dos pedidos ao Linux (syscall)
+SYS_WRITE equ 1
+SYS_OPEN equ 2
+SYS_CLOSE equ 3
+SYS_EXIT equ 60
+
+STDIN equ 0 ; teclado
+STDOUT equ 1 ; tela
+
+MODO_LEITURA equ 0 ; abrir só para ler
+MODO_ESCRITA equ 577 ; abrir para escrever, criar e apagar o conteúdo antigo
+PERMISSAO equ 438 ; permissões do arquivo criado
 
 
 ; ===== section .data =====
