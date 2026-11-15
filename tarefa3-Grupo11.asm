@@ -58,7 +58,14 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 
 
 ; ===== fecha_arquivo =====
-
+fecha_arquivo:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+    mov rdi, [rbp+16] ; rdi recebe o parâmetro (que está a 16 bytes do marcador), que é o arquivo a ser fechado
+    mov rax, SYS_CLOSE ; fechar o arquivo
+    syscall
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 ; ===== le_byte_arquivo =====
 
