@@ -134,7 +134,7 @@ gera_string_hexadecimal:
     mov byte [rdi], 10 ; LF (quebra de linha)
     mov byte [rdi+1], 0 ; NUL (marca o fim da string)
     pop rbp ; o topo da pilha agora é o endereço de volta
-    ret vai para o endereço de volta
+    ret ; vai para o endereço de volta
 
 
 ; ===== tamanho_string =====
