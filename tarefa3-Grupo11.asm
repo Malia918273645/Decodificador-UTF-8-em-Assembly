@@ -91,6 +91,50 @@ fecha_arquivo:
 
 
 ; ===== gera_string_hexadecimal =====
+; gera_string_hexadecimal(int valor, char* buffer)
+;   Escreve em buffer: "0x" + dígitos hex maiúsculos + LF + NUL.
+;   Parâmetros: [rbp+16] = valor, [rbp+24] = buffer
+
+gera_string_hexadecimal:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+
+    mov rax, [rbp+16] ; rax = valor
+    mov rdi, [rbp+24] ; rdi = endereço do buffer
+    mov byte [rdi], '0' ; buffer[0] = '0'
+    mov byte [rdi+1], 'x' ; buffer[1] = 'x'
+    add rdi, 2 ; rdi aponta para a próxima posição livre
+
+    mov rcx, 0 ; zera o contador de quantos dígitos foram empilhados
+
+.empilha:
+    mov rdx, rax ; rdx = cópia do valor
+    and rdx, 0xF ; equivale ao resto da divisão por 16; rdx vai guardar o último dígito (0 a 15)
+    cmp rdx, 10 ; compara o dígito com 10
+    jb .digito_numero ; se for < 10, pula para .digito_numero
+    add rdx, 'A' - 10 ; se for >= 10, vira a letra correspondente (A a F)
+    jmp .guarda ; pula para .guarda
+
+.digito_numero:
+    add rdx, '0' ; vira o caractere '0' a '9'
+
+.guarda:
+    push rdx ; empilha o caractere
+    inc rcx ; contador += 1
+    shr rax, 4 ; joga fora o dígito que acabamos de tratar
+    jnz .empilha ; se rax não zerou, ainda há dígitos, então volta para .empilha
+
+.desempilha:
+    pop rdx ; tira o topo da pilha
+    mov [rdi], dl ; escreve o caractere no buffer
+    inc rdi ; avança no buffer
+    dec rcx ; falta 1 dígito a menos
+    jnz .desempilha ; se rcx não zerou, repete
+
+    mov byte [rdi], 10 ; LF (quebra de linha)
+    mov byte [rdi+1], 0 ; NUL (marca o fim da string)
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 
 ; ===== tamanho_string =====
