@@ -138,7 +138,28 @@ gera_string_hexadecimal:
 
 
 ; ===== tamanho_string =====
+; tamanho_string(char* buffer)
+;   Conta quantos bytes existem antes do NUL e devolve esse tamanho em RAX.
+;   O NUL não entra na contagem (o LF, se existir, entra).
+;   Parâmetros: [rbp+16] = buffer
 
+tamanho_string:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha, para acessar os parâmetros
+
+    mov  rsi, [rbp+16]          ; rsi = endereço do buffer (1º parâmetro)
+    xor  rax, rax               ; rax = 0, é o contador de bytes (e o índice na string)
+
+.laco:
+    cmp  byte [rsi+rax], 0      ; o byte na posição rsi+rax é o NUL?
+    je   .fim                   ; se for, chegamos ao fim da string
+    inc  rax                    ; se não for, conta mais um byte
+    jmp  .laco                  ; volta para olhar o próximo byte
+
+.fim:
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador, com o tamanho em RAX
+    
 
 ; ===== decodifica_utf8 =====
 
