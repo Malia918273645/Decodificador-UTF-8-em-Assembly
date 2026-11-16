@@ -68,11 +68,79 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 ; ===== le_string =====
 
 
+le_string:
+    push rbp ; salva o valor antigo na pilha
+    mov rbp, rsp ; acesso aos argumentos
+
+    ;registradores
+    push rbx
+    push r12
+    push r13
+
+    ;argumentos
+    mov r12, [rbp + 16]    
+    mov r13, [rbp + 24]    
+
+    xor rbx, rbx           ; contador de caracteres = 0
+
+    test r13, r13
+    jle .finaliza
+
+    dec r13 ; byte pra o NUL
+
+.leitura:
+    cmp rbx, r13 ; verificar limite
+    jae .finaliza
+
+    mov rax, 0            
+    mov rdi, 0            
+    lea rsi, [r12 + rbx]   ; endereço onde guardar o byte
+    mov rdx, 1             
+    syscall
+
+    ; if nao leu 1 byte, parar código
+    cmp rax, 1
+    jne .finaliza
+
+    ; verifica se o caractere é ENTER (LF = 10)
+    cmp byte [r12 + rbx], 10
+    je .finaliza
+
+    inc rbx ; conta o caracter lido
+
+    jmp .leitura
+
+.finaliza:
+    ; Coloca o NUL
+    mov byte [r12 + rbx], 0
+
+    mov rax, rbx ; retorna a quant de caracteres
+
+    pop r13
+    pop r12
+    pop rbx
+
+    pop rbp
+    ret
+
 ; ===== escreve_string =====
 
 
 ; ===== abre_arquivo =====
 
+abre_arquivo:
+    push rbp
+    mov rbp, rsp
+
+    mov rdi, [rbp + 16]    ; nome do arquivo
+    mov rsi, [rbp + 24]    ; abertura
+    mov rdx, 438           ; permissões 
+    mov rax, 2             ; syscall open
+
+    syscall
+
+    pop rbp
+    ret
 
 ; ===== fecha_arquivo =====
 fecha_arquivo:
