@@ -85,7 +85,21 @@ fecha_arquivo:
     ret ; vai para o endereço de volta
 
 ; ===== le_byte_arquivo =====
+    ; le_byte_arquivo(int descritor_arquivo, char* byte_arq)
+    ;   Lê 1 byte do arquivo e guarda em byte_arq.
+    ;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = byte_arq
+    ;   Retorno: rax = bytes lidos (0 = fim do arquivo)
 
+    le_byte_arquivo:
+        push rbp ; coloca no topo da pilha o marcador de quem chamou
+        mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+        mov rdi, [rbp+16] ; rdi recebe o arquivo a ser lido
+        mov rsi, [rbp+24] ; rsi recebe o endereço onde o byte será guardado
+        mov rdx, 1 ; lê apenas 1 byte
+        mov rax, SYS_READ ; ler do arquivo
+        syscall ; rax recebe os bytes lidos (0 no fim do arquivo)
+        pop rbp ; o topo da pilha agora é o endereço de volta
+        ret ; vai para o endereço de volta
 
 ; ===== grava_string_arquivo =====
 
