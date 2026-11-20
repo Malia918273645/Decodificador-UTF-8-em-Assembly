@@ -216,6 +216,17 @@ tamanho_string:
     ret                         ; volta ao chamador, com o tamanho em RAX
     
 
+; ===== le_continuacao =====
+
+
+; ===== decodifica_2bytes =====
+
+
+; ===== decodifica_3bytes =====
+
+
+; ===== decodifica_4bytes =====
+
 ; ===== decodifica_utf8 =====
 
 
