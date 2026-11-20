@@ -69,6 +69,27 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 
 
 ; ===== escreve_string =====
+; escreve_string(char* buffer)
+;   Escreve na saída padrão (tela) a string terminada em NUL.
+;   Usa tamanho_string para descobrir quantos bytes mandar para o sys_write.
+;   Parâmetros: [rbp+16] = buffer
+
+escreve_string:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha
+
+    push qword [rbp+16]         ; empilha o buffer, que é o parâmetro de tamanho_string
+    call tamanho_string         ; rax = tamanho da string
+    add  rsp, 8                 ; o chamador (nós) libera o parâmetro da pilha (1 x 8 bytes)
+
+    mov  rdx, rax               ; rdx = quantidade de bytes a escrever
+    mov  rsi, [rbp+16]          ; rsi = endereço do buffer
+    mov  rdi, STDOUT            ; rdi = descritor 1 (tela)
+    mov  rax, SYS_WRITE         ; rax = número da syscall write
+    syscall                     ; pede ao Linux para escrever (destrói RCX e R11)
+
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador
 
 
 ; ===== abre_arquivo =====
@@ -88,7 +109,27 @@ fecha_arquivo:
 
 
 ; ===== grava_string_arquivo =====
+; grava_string_arquivo(int descritor_arquivo, char* buffer)
+;   Grava no arquivo a string terminada em NUL, incluindo o LF, mas SEM o NUL.
+;   Como tamanho_string não conta o NUL, o tamanho já sai certo.
+;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = buffer
 
+grava_string_arquivo:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha
+
+    push qword [rbp+24]         ; empilha o buffer (2º parâmetro), que é o parâmetro de tamanho_string
+    call tamanho_string         ; rax = tamanho da string (sem o NUL)
+    add  rsp, 8                 ; o chamador (nós) libera o parâmetro da pilha
+
+    mov  rdx, rax               ; rdx = quantidade de bytes a gravar
+    mov  rsi, [rbp+24]          ; rsi = endereço do buffer (2º parâmetro)
+    mov  rdi, [rbp+16]          ; rdi = descritor do arquivo (1º parâmetro)
+    mov  rax, SYS_WRITE         ; rax = número da syscall write
+    syscall                     ; grava no arquivo (destrói RCX e R11)
+
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador
 
 ; ===== gera_string_hexadecimal =====
 ; gera_string_hexadecimal(int valor, char* buffer)
