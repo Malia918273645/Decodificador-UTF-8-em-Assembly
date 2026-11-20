@@ -10,8 +10,25 @@
 ;   ld tarefa3.o -o tarefa3
 ; ============================================================
 
-; ===== convencao de chamada =====
-
+; ===== convenção de chamada =====
+; Parâmetros: todos pela pilha, 8 bytes cada, empilhados na ORDEM INVERSA
+;             do protótipo (LIFO - Last in, First Out)
+; Retorno:    em RAX.
+; Chamador:   push param2          ; último parâmetro primeiro
+;             push param1          ; primeiro parâmetro por último
+;             call funcao
+;             add rsp, 16          ; o CHAMADOR libera a pilha (N params x 8)
+; Dentro da função, após "push rbp / mov rbp, rsp":
+;             [rbp+16] = param1
+;             [rbp+24] = param2
+;             [rbp+32] = param3 ...
+; Preservados pelo callee: rbx, rbp, rsp, r12, r13, r14, r15
+; Livres (caller salva se precisar): rax, rdi, rsi, rdx, rcx, r8-r11
+; ATENÇÃO: syscall destrói RCX e R11 (e devolve o resultado em RAX).
+; Prólogo:    push rbp
+;             mov  rbp, rsp
+; Epílogo:    pop  rbp
+;             ret
 
 ; ===== constantes =====
 SYS_READ equ 0 ; números dos pedidos ao Linux (syscall)
@@ -52,13 +69,41 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 
 
 ; ===== escreve_string =====
+; escreve_string(char* buffer)
+;   Escreve na saída padrão (tela) a string terminada em NUL.
+;   Usa tamanho_string para descobrir quantos bytes mandar para o sys_write.
+;   Parâmetros: [rbp+16] = buffer
+
+escreve_string:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha
+
+    push qword [rbp+16]         ; empilha o buffer, que é o parâmetro de tamanho_string
+    call tamanho_string         ; rax = tamanho da string
+    add  rsp, 8                 ; o chamador (nós) libera o parâmetro da pilha (1 x 8 bytes)
+
+    mov  rdx, rax               ; rdx = quantidade de bytes a escrever
+    mov  rsi, [rbp+16]          ; rsi = endereço do buffer
+    mov  rdi, STDOUT            ; rdi = descritor 1 (tela)
+    mov  rax, SYS_WRITE         ; rax = número da syscall write
+    syscall                     ; pede ao Linux para escrever (destrói RCX e R11)
+
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador
 
 
 ; ===== abre_arquivo =====
 
 
 ; ===== fecha_arquivo =====
-
+fecha_arquivo:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+    mov rdi, [rbp+16] ; rdi recebe o parâmetro (que está a 16 bytes do marcador), que é o arquivo a ser fechado
+    mov rax, SYS_CLOSE ; fechar o arquivo
+    syscall
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 ; ===== le_byte_arquivo =====
     ; le_byte_arquivo(int descritor_arquivo, char* byte_arq)
@@ -78,18 +123,114 @@ PERMISSAO equ 438 ; permissões do arquivo criado
         ret ; vai para o endereço de volta
 
 ; ===== grava_string_arquivo =====
+; grava_string_arquivo(int descritor_arquivo, char* buffer)
+;   Grava no arquivo a string terminada em NUL, incluindo o LF, mas SEM o NUL.
+;   Como tamanho_string não conta o NUL, o tamanho já sai certo.
+;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = buffer
 
+grava_string_arquivo:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha
+
+    push qword [rbp+24]         ; empilha o buffer (2º parâmetro), que é o parâmetro de tamanho_string
+    call tamanho_string         ; rax = tamanho da string (sem o NUL)
+    add  rsp, 8                 ; o chamador (nós) libera o parâmetro da pilha
+
+    mov  rdx, rax               ; rdx = quantidade de bytes a gravar
+    mov  rsi, [rbp+24]          ; rsi = endereço do buffer (2º parâmetro)
+    mov  rdi, [rbp+16]          ; rdi = descritor do arquivo (1º parâmetro)
+    mov  rax, SYS_WRITE         ; rax = número da syscall write
+    syscall                     ; grava no arquivo (destrói RCX e R11)
+
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador
 
 ; ===== gera_string_hexadecimal =====
+; gera_string_hexadecimal(int valor, char* buffer)
+;   Escreve em buffer: "0x" + dígitos hex maiúsculos + LF + NUL.
+;   Parâmetros: [rbp+16] = valor, [rbp+24] = buffer
+
+gera_string_hexadecimal:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+
+    mov rax, [rbp+16] ; rax = valor
+    mov rdi, [rbp+24] ; rdi = endereço do buffer
+    mov byte [rdi], '0' ; buffer[0] = '0'
+    mov byte [rdi+1], 'x' ; buffer[1] = 'x'
+    add rdi, 2 ; rdi aponta para a próxima posição livre
+
+    mov rcx, 0 ; zera o contador de quantos dígitos foram empilhados
+
+.empilha:
+    mov rdx, rax ; rdx = cópia do valor
+    and rdx, 0xF ; equivale ao resto da divisão por 16; rdx vai guardar o último dígito (0 a 15)
+    cmp rdx, 10 ; compara o dígito com 10
+    jb .digito_numero ; se for < 10, pula para .digito_numero
+    add rdx, 'A' - 10 ; se for >= 10, vira a letra correspondente (A a F)
+    jmp .guarda ; pula para .guarda
+
+.digito_numero:
+    add rdx, '0' ; vira o caractere '0' a '9'
+
+.guarda:
+    push rdx ; empilha o caractere
+    inc rcx ; contador += 1
+    shr rax, 4 ; joga fora o dígito que acabamos de tratar
+    jnz .empilha ; se rax não zerou, ainda há dígitos, então volta para .empilha
+
+.desempilha:
+    pop rdx ; tira o topo da pilha
+    mov [rdi], dl ; escreve o caractere no buffer
+    inc rdi ; avança no buffer
+    dec rcx ; falta 1 dígito a menos
+    jnz .desempilha ; se rcx não zerou, repete
+
+    mov byte [rdi], 10 ; LF (quebra de linha)
+    mov byte [rdi+1], 0 ; NUL (marca o fim da string)
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 
 ; ===== tamanho_string =====
+; tamanho_string(char* buffer)
+;   Conta quantos bytes existem antes do NUL e devolve esse tamanho em RAX.
+;   O NUL não entra na contagem (o LF, se existir, entra).
+;   Parâmetros: [rbp+16] = buffer
 
+tamanho_string:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo no topo atual da pilha, para acessar os parâmetros
+
+    mov  rsi, [rbp+16]          ; rsi = endereço do buffer (1º parâmetro)
+    xor  rax, rax               ; rax = 0, é o contador de bytes (e o índice na string)
+
+.laco:
+    cmp  byte [rsi+rax], 0      ; o byte na posição rsi+rax é o NUL?
+    je   .fim                   ; se for, chegamos ao fim da string
+    inc  rax                    ; se não for, conta mais um byte
+    jmp  .laco                  ; volta para olhar o próximo byte
+
+.fim:
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador, com o tamanho em RAX
+    
+
+; ===== le_continuacao =====
+
+
+; ===== decodifica_2bytes =====
+
+
+; ===== decodifica_3bytes =====
+
+
+; ===== decodifica_4bytes =====
 
 ; ===== decodifica_utf8 =====
 
 
-; ===== _start =====
+; ===== _start e fim_programa =====
 
 _start:
     ; TODO: solicitar e ler nome do arquivo de entrada
@@ -101,3 +242,9 @@ _start:
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     ; TODO: fechar os arquivos e encerrar com sys_exit
     jmp fim_programa
+
+; fim_programa: encerra o processo com código de saída 0
+fim_programa:
+    mov rax, SYS_EXIT          
+    xor rdi, rdi                ; código de saída = 0
+    syscall
