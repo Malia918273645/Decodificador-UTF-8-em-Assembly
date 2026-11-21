@@ -217,7 +217,23 @@ tamanho_string:
     
 
 ; ===== le_continuacao =====
+; le_continuacao(int descritor_arquivo)
+;   Lê 1 byte de continuação e devolve só os 6 bits de dados.
+;   Parâmetros: [rbp+16] = descritor_arquivo
+;   Retorno: rax = byte lido & 0x3F
 
+le_continuacao:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+    push byte_arq ; 2º parâmetro de le_byte_arquivo: onde guardar o byte
+    push qword [rbp+16] ; 1º parâmetro de le_byte_arquivo: o arquivo
+    call le_byte_arquivo ; lê 1 byte para byte_arq
+    add rsp, 16 ; libera os 2 parâmetros (2 x 8)
+    xor rax, rax ; zera rax
+    mov al, [byte_arq] ; al recebe o byte lido
+    and rax, 0x3F ; fica só com os 6 bits de dados
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 ; ===== decodifica_2bytes =====
 
