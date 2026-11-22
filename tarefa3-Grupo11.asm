@@ -257,7 +257,30 @@ decodifica_2bytes:
     ret ; vai para o endereço de volta
 
 ; ===== decodifica_3bytes =====
+; decodifica_3bytes(int descritor_arquivo, int b0)
+;   Monta o code point de um caractere de 3 bytes (1110xxxx 10xxxxxx 10xxxxxx).
+;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = b0 (1º byte, já lido)
+;   Retorno: rax = code point
 
+decodifica_3bytes:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+    push rbx ; guarda rbx, que a convenção manda preservar
+    mov rbx, [rbp+24] ; rbx recebe o 1º byte (b0)
+    and rbx, 0x0F ; fica só com os 4 bits de dados
+    shl rbx, 12 ; abre espaço para os 12 bits dos 2 bytes seguintes
+    push qword [rbp+16] ; parâmetro de le_continuacao: o arquivo
+    call le_continuacao ; rax recebe os 6 bits do 2º byte
+    add rsp, 8 ; libera o parâmetro
+    shl rax, 6 ; coloca esses 6 bits na posição certa
+    or rbx, rax ; junta em rbx
+    push qword [rbp+16] ; parâmetro de le_continuacao: o arquivo
+    call le_continuacao ; rax recebe os 6 bits do 3º byte
+    add rsp, 8 ; libera o parâmetro
+    or rax, rbx ; junta tudo em rax
+    pop rbx ; devolve o valor original de rbx
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 ; ===== decodifica_4bytes =====
 
