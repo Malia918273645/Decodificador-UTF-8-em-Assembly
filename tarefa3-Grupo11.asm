@@ -500,14 +500,41 @@ decodifica_utf8:
 ; ===== _start e fim_programa =====
 
 _start:
-    ; TODO: solicitar e ler nome do arquivo de entrada
-    ; TODO: solicitar e ler nome do arquivo de saída
-    ; TODO: abrir arquivos usando abre_arquivo
-    ; TODO: loop de leitura byte a byte
-    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
-    ; TODO: combinar bits para reconstruir o code point
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; TODO: fechar os arquivos e encerrar com sys_exit
+    ; --- mostra a mensagem e lê o nome do arquivo de entrada ---
+    push msg_entrada ; param1: endereço do texto a mostrar
+    call escreve_string ; chama a função
+    add  rsp, 8 ; libera 1 parâmetro
+
+    push 255 ; param2: tamanho máximo do nome
+    push nome_entrada ; param1: onde guardar o nome digitado
+    call le_string ; chama a função
+    add  rsp, 16 ; libera 2 parâmetros
+
+    ; --- mostra a mensagem e lê o nome do arquivo de saída ---
+    push msg_saida ; param1: endereço do texto a mostrar
+    call escreve_string ; chama a função
+    add  rsp, 8 ; libera 1 parâmetro
+
+    push 255 ; param2: tamanho máximo do nome
+    push nome_saida ; param1: onde guardar o nome digitado (primeiro parâmetro deve ser o último empilhado)
+    call le_string ; chama a função
+    add  rsp, 16 ; libera 2 parâmetros
+
+    ; --- abre o arquivo de entrada (leitura) ---
+    push MODO_LEITURA ; param2: modo de abertura
+    push nome_entrada ; param1: nome do arquivo
+    call abre_arquivo ; chama a função
+    add  rsp, 16 ; libera 2 parâmetros 
+    mov  [descr_entrada], rax ; guarda o descritor devolvido em rax
+
+    ; --- abre o arquivo de saída (escrita, cria e apaga o conteúdo antigo) ---
+    push MODO_ESCRITA ; param2: modo de abertura
+    push nome_saida ; param1: nome do arquivo
+    call abre_arquivo ; chama a função
+    add  rsp, 16 ; libera 2 parâmetros 
+    mov  [descr_saida], rax ; guarda o descritor devolvido em rax
+
+    ; TODO: laço principal e fechamento dos arquivos
     jmp fim_programa
 
 ; fim_programa: encerra o processo com código de saída 0
