@@ -75,59 +75,51 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 ;   Retorno: rax = quantidade de caracteres lidos (sem o NUL)
 
 le_string:
-    push rbp ; salva o valor antigo na pilha
-    mov rbp, rsp ; acesso aos argumentos
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo para acessar os parâmetros
 
-    ;registradores
-    push rbx
-    push r12
-    push r13
+    push rbx                    ; preserva rbx 
+    push r12                    ; preserva r12 
+    push r13                    ; preserva r13 
 
-    ;argumentos
-    mov r12, [rbp + 16]    
-    mov r13, [rbp + 24]    
+    mov  r12, [rbp+16]          ; r12 = endereço do buffer de destino
+    mov  r13, [rbp+24]          ; r13 = tamanho máximo do buffer
 
-    xor rbx, rbx ; contador de caracteres = 0
+    xor  rbx, rbx               ; rbx = 0 (quantidade de caracteres lidos)
 
-    test r13, r13
-    jle .finaliza
+    test r13, r13               ; tam_max é menor ou igual a zero?
+    jle  .finaliza              ; se sim, não há espaço para ler nada
 
-    dec r13 ; byte pra o NUL
+    dec  r13                    ; reserva 1 posição para o terminador NUL
 
 .leitura:
-    cmp rbx, r13 ; verificar limite
-    jae .finaliza
+    cmp  rbx, r13               ; já atingiu o limite útil do buffer?
+    jae  .finaliza              ; se sim, encerra a leitura
 
-    mov rax, 0            
-    mov rdi, 0            
-    lea rsi, [r12 + rbx] ; endereço onde guardar o byte
-    mov rdx, 1             
-    syscall
+    mov  rax, SYS_READ          ; rax = número da syscall read
+    mov  rdi, STDIN             ; rdi = descritor 0 (entrada padrão / teclado)
+    lea  rsi, [r12+rbx]         ; rsi = posição atual no buffer para gravar o byte
+    mov  rdx, 1                 ; rdx = lê 1 byte por vez
+    syscall                     ; chama o kernel (destrói RCX e R11)
 
-    ; if nao leu 1 byte, parar código
-    cmp rax, 1
-    jne .finaliza
+    cmp  rax, 1                 ; leu exatamente 1 byte?
+    jne  .finaliza
 
-    ; verifica se o caractere é ENTER (LF = 10)
-    cmp byte [r12 + rbx], 10
-    je .finaliza
+    cmp  byte [r12+rbx], 10     ; o byte lido é quebra de linha (LF = 10 / ENTER)?
+    je   .finaliza              ; se for ENTER, para sem incluir o LF
 
-    inc rbx ; conta o caracter lido
-
-    jmp .leitura
+    inc  rbx                    ; incrementa o contador de caracteres lidos
+    jmp  .leitura               ; lê o próximo byte
 
 .finaliza:
-    ; Coloca o NUL
-    mov byte [r12 + rbx], 0
+    mov  byte [r12+rbx], 0      ; escreve o terminador NUL no fim da string
+    mov  rax, rbx               ; retorno: quantidade de caracteres lidos
 
-    mov rax, rbx ; retorna a quant de caracteres
-
-    pop r13
-    pop r12
-    pop rbx
-
-    pop rbp
-    ret
+    pop  r13                    ; restaura registradores na ordem inversa do push
+    pop  r12
+    pop  rbx
+    pop  rbp                    ; restaura o rbp de quem chamou
+    ret                         ; volta ao chamador
 
 
 
@@ -535,7 +527,38 @@ _start:
     add  rsp, 16 ; libera 2 parâmetros 
     mov  [descr_saida], rax ; guarda o descritor devolvido em rax
 
-    ; TODO: laço principal e fechamento dos arquivos
+    ; --- laço principal: lê 1 caractere por volta ---
+.laco:
+    push qword [descr_entrada]      ; 1o param de decodifica_utf8: descritor de entrada
+    call decodifica_utf8            ; rax = code point, ou -1 no fim do arquivo
+    add  rsp, 8                     
+
+    cmp  rax, -1                    ; acabou o arquivo?
+    je   .fim_laco                  ; se sim, sai do laço
+    mov  [code_point], rax          ; guarda o code point na variavel
+
+    push buffer_hex                 ; 2o param de gera_string_hexadecimal: onde escrever o texto hexadecimal
+    push qword [code_point]         ; 1o param: valor a converter
+    call gera_string_hexadecimal    
+    add  rsp, 16                    
+
+    push buffer_hex                 ; 2o param de grava_string_arquivo: texto pronto
+    push qword [descr_saida]        ; 1o param: arquivo de saida
+    call grava_string_arquivo       ; grava no arquivo (inclui LF, ignora NUL)
+    add  rsp, 16                    
+
+    jmp  .laco                      ; volta para ler o próximo caractere
+
+.fim_laco:
+    ; --- fecha os dois arquivos  ---
+    push qword [descr_entrada]      ; 1o param de fecha_arquivo
+    call fecha_arquivo
+    add  rsp, 8                     
+
+    push qword [descr_saida]        ; 1o param de fecha_arquivo
+    call fecha_arquivo
+    add  rsp, 8                     
+
     jmp fim_programa
 
 ; fim_programa: encerra o processo com código de saída 0
