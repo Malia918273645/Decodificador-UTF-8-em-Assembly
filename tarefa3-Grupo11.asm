@@ -111,16 +111,16 @@ fecha_arquivo:
     ;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = byte_arq
     ;   Retorno: rax = bytes lidos (0 = fim do arquivo)
 
-    le_byte_arquivo:
-        push rbp ; coloca no topo da pilha o marcador de quem chamou
-        mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
-        mov rdi, [rbp+16] ; rdi recebe o arquivo a ser lido
-        mov rsi, [rbp+24] ; rsi recebe o endereço onde o byte será guardado
-        mov rdx, 1 ; lê apenas 1 byte
-        mov rax, SYS_READ ; ler do arquivo
-        syscall ; rax recebe os bytes lidos (0 no fim do arquivo)
-        pop rbp ; o topo da pilha agora é o endereço de volta
-        ret ; vai para o endereço de volta
+le_byte_arquivo:
+    push rbp ; coloca no topo da pilha o marcador de quem chamou
+    mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
+    mov rdi, [rbp+16] ; rdi recebe o arquivo a ser lido
+    mov rsi, [rbp+24] ; rsi recebe o endereço onde o byte será guardado
+    mov rdx, 1 ; lê apenas 1 byte
+    mov rax, SYS_READ ; ler do arquivo
+    syscall ; rax recebe os bytes lidos (0 no fim do arquivo)
+    pop rbp ; o topo da pilha agora é o endereço de volta
+    ret ; vai para o endereço de volta
 
 ; ===== grava_string_arquivo =====
 ; grava_string_arquivo(int descritor_arquivo, char* buffer)
@@ -283,9 +283,122 @@ decodifica_3bytes:
     ret ; vai para o endereço de volta
 
 ; ===== decodifica_4bytes =====
+; decodifica_4bytes(int descritor_arquivo, int b0)
+;   Reconstrói o code point de uma sequência UTF-8 de 4 bytes.
+;   b0 (1º byte, formato 11110xxx) já foi lido; lê os 3 de continuação.
+;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = b0
+;   Retorno: rax = code point
+;   Fórmula: ((b0 & 0x07) << 18) | (c1 << 12) | (c2 << 6) | c3
 
+decodifica_4bytes:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo para acessar os parâmetros
+    push rbx                    ; rbx deve ser preservado (vamos usá-lo)
+    push r12                    ; r12 também
+
+    mov  r12, [rbp+16]          ; r12 = descritor (sobrevive às chamadas)
+    mov  rbx, [rbp+24]          ; rbx = b0
+    and  rbx, 0x07              ; fica só com os 3 bits de dados de b0
+    shl  rbx, 18                ; (b0 & 0x07) << 18
+
+    push r12                    ; parâmetro de le_continuacao: o descritor
+    call le_continuacao         ; rax = c1 (6 bits)
+    add  rsp, 8                 ; o chamador (nós) libera a pilha
+    shl  rax, 12                ; c1 << 12
+    or   rbx, rax               ; acumula em rbx
+
+    push r12
+    call le_continuacao         ; rax = c2
+    add  rsp, 8
+    shl  rax, 6                 ; c2 << 6
+    or   rbx, rax
+
+    push r12
+    call le_continuacao         ; rax = c3
+    add  rsp, 8
+    or   rbx, rax               ; c3 entra sem deslocamento
+
+    mov  rax, rbx               ; retorno: code point em rax
+
+    pop  r12                    ; restaura na ordem inversa do push
+    pop  rbx
+    pop  rbp
+    ret
+    
 ; ===== decodifica_utf8 =====
+; decodifica_utf8(int descritor_arquivo)
+;   Lê um caractere UTF-8 do arquivo e devolve o seu code point.
+;   Parâmetros: [rbp+16] = descritor_arquivo
+;   Retorno: rax = code point, ou -1 se o arquivo terminou
 
+decodifica_utf8:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo para acessar os parâmetros
+    push rbx                    ; preserva rbx (vai guardar b0)
+    push r12                    ; preserva r12 (vai guardar o descritor)
+
+    mov  r12, [rbp+16]          ; r12 = descritor
+
+    push byte_arq               ; 2º param de le_byte_arquivo: onde guardar o byte
+    push r12                    ; 1º param: descritor
+    call le_byte_arquivo        ; rax = bytes lidos
+    add  rsp, 16                ; libera os 2 parâmetros (2 x 8)
+
+    cmp  rax, 0                 ; leu algum byte?
+    jle  .fim_arquivo           ; 0 = fim do arquivo (negativo = erro, tratado igual)
+
+    movzx rbx, byte [byte_arq]  ; rbx = b0 (primeiro byte, sem sinal)
+
+    cmp  rbx, 0x80              ; b0 < 0x80 ? (formato 0xxxxxxx)
+    jb   .um_byte
+
+    mov  rax, rbx
+    and  rax, 0xE0              ; isola os 3 bits mais altos
+    cmp  rax, 0xC0              ; 110xxxxx ?
+    je   .dois_bytes
+
+    mov  rax, rbx
+    and  rax, 0xF0              ; isola os 4 bits mais altos
+    cmp  rax, 0xE0              ; 1110xxxx ?
+    je   .tres_bytes
+
+    cmp  rax, 0xF0              ; aqui rax ainda é b0 & 0xF0
+    je   .quatro_bytes
+    jmp  .fim_arquivo            ; byte inválido (não ocorre: a entrada é UTF-8 válido); encerra a leitura
+   
+.um_byte:
+    mov  rax, rbx               ; ASCII: o code point é o próprio byte
+    jmp  .fim
+
+.dois_bytes:
+    push rbx
+    push r12
+    call decodifica_2bytes
+    add  rsp, 16
+    jmp  .fim
+
+.tres_bytes:
+    push rbx
+    push r12
+    call decodifica_3bytes
+    add  rsp, 16
+    jmp  .fim
+
+.quatro_bytes:                  ; 11110xxx: 4 bytes
+    push rbx                    ; 2º param: b0
+    push r12                    ; 1º param: descritor
+    call decodifica_4bytes
+    add  rsp, 16
+    jmp  .fim
+
+.fim_arquivo:
+    mov  rax, -1                ; sinaliza o fim do arquivo
+
+.fim:
+    pop  r12                    ; restaura na ordem inversa do push
+    pop  rbx
+    pop  rbp
+    ret
 
 ; ===== _start e fim_programa =====
 
