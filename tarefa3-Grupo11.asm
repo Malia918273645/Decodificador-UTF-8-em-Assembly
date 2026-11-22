@@ -285,7 +285,79 @@ decodifica_4bytes:
     ret
     
 ; ===== decodifica_utf8 =====
+; decodifica_utf8(int descritor_arquivo)
+;   Lê um caractere UTF-8 do arquivo e devolve o seu code point.
+;   Parâmetros: [rbp+16] = descritor_arquivo
+;   Retorno: rax = code point, ou -1 se o arquivo terminou
 
+decodifica_utf8:
+    push rbp                    ; guarda o rbp de quem chamou
+    mov  rbp, rsp               ; rbp fixo para acessar os parâmetros
+    push rbx                    ; preserva rbx (vai guardar b0)
+    push r12                    ; preserva r12 (vai guardar o descritor)
+
+    mov  r12, [rbp+16]          ; r12 = descritor
+
+    push byte_arq               ; 2º param de le_byte_arquivo: onde guardar o byte
+    push r12                    ; 1º param: descritor
+    call le_byte_arquivo        ; rax = bytes lidos
+    add  rsp, 16                ; libera os 2 parâmetros (2 x 8)
+
+    cmp  rax, 0                 ; leu algum byte?
+    jle  .fim_arquivo           ; 0 = fim do arquivo (negativo = erro, tratado igual)
+
+    movzx rbx, byte [byte_arq]  ; rbx = b0 (primeiro byte, sem sinal)
+
+    cmp  rbx, 0x80              ; b0 < 0x80 ? (formato 0xxxxxxx)
+    jb   .um_byte
+
+    mov  rax, rbx
+    and  rax, 0xE0              ; isola os 3 bits mais altos
+    cmp  rax, 0xC0              ; 110xxxxx ?
+    je   .dois_bytes
+
+    mov  rax, rbx
+    and  rax, 0xF0              ; isola os 4 bits mais altos
+    cmp  rax, 0xE0              ; 1110xxxx ?
+    je   .tres_bytes
+
+    cmp  rax, 0xF0              ; aqui rax ainda é b0 & 0xF0
+    je   .quatro_bytes
+    jmp  .fim_arquivo            ; byte inválido (não ocorre: a entrada é UTF-8 válido); encerra a leitura
+   
+.um_byte:
+    mov  rax, rbx               ; ASCII: o code point é o próprio byte
+    jmp  .fim
+
+.dois_bytes:
+    push rbx
+    push r12
+    call decodifica_2bytes
+    add  rsp, 16
+    jmp  .fim
+
+.tres_bytes:
+    push rbx
+    push r12
+    call decodifica_3bytes
+    add  rsp, 16
+    jmp  .fim
+
+.quatro_bytes:                  ; 11110xxx: 4 bytes
+    push rbx                    ; 2º param: b0
+    push r12                    ; 1º param: descritor
+    call decodifica_4bytes
+    add  rsp, 16
+    jmp  .fim
+
+.fim_arquivo:
+    mov  rax, -1                ; sinaliza o fim do arquivo
+
+.fim:
+    pop  r12                    ; restaura na ordem inversa do push
+    pop  rbx
+    pop  rbp
+    ret
 
 ; ===== _start e fim_programa =====
 

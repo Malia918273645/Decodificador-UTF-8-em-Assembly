@@ -150,7 +150,7 @@ _start
 
 - **Do professor:** `teste1_ascii.txt`, `teste2_multibyte.txt` e `teste3_misto.txt`, via `make test` ou `./testar.sh entradas saidas_esperadas build/tarefa3`.
 - **Extras:** fronteiras (`U+007F/U+0080`, `U+07FF/U+0800`, `U+FFFF/U+10000`), arquivo vazio, só `\n`, sem LF no final, `CRLF`, só emojis e arquivo grande (`python3 testes_extra/gera_testes.py`).
-- **Isolados:** cada função tem um teste em `testes_funcoes/`, com um `_start` provisório.
+- **Isolados:** algumas funções têm um teste em `testes_funcoes/`, com um `_start` provisório.
 
 ## Git e entrega
 
