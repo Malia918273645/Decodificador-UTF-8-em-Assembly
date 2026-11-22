@@ -6,8 +6,8 @@
 ; Programa: lê um arquivo UTF-8 e grava o code point de cada
 ;           caractere em hexadecimal (um por linha).
 ; Como montar: use o Makefile (make) ou, manualmente:
-;   nasm -f elf64 tarefa3-Grupo11.asm -o tarefa3.o
-;   ld tarefa3.o -o tarefa3
+;              nasm -f elf64 tarefa3-Grupo11.asm -o tarefa3.o
+;              ld tarefa3.o -o tarefa3
 ; ============================================================
 
 ; ===== convenção de chamada =====
@@ -65,7 +65,69 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 
     section .text
 
+
 ; ===== le_string =====
+; le_string(char* buffer, int tam_max)
+;   Lê uma linha do teclado, um byte por vez, até ENTER (LF) ou até
+;   atingir tam_max - 1 caracteres. Guarda a string terminada em NUL
+;   (o LF não é guardado).
+;   Parâmetros: [rbp+16] = buffer, [rbp+24] = tam_max
+;   Retorno: rax = quantidade de caracteres lidos (sem o NUL)
+
+le_string:
+    push rbp ; salva o valor antigo na pilha
+    mov rbp, rsp ; acesso aos argumentos
+
+    ;registradores
+    push rbx
+    push r12
+    push r13
+
+    ;argumentos
+    mov r12, [rbp + 16]    
+    mov r13, [rbp + 24]    
+
+    xor rbx, rbx ; contador de caracteres = 0
+
+    test r13, r13
+    jle .finaliza
+
+    dec r13 ; byte pra o NUL
+
+.leitura:
+    cmp rbx, r13 ; verificar limite
+    jae .finaliza
+
+    mov rax, 0            
+    mov rdi, 0            
+    lea rsi, [r12 + rbx] ; endereço onde guardar o byte
+    mov rdx, 1             
+    syscall
+
+    ; if nao leu 1 byte, parar código
+    cmp rax, 1
+    jne .finaliza
+
+    ; verifica se o caractere é ENTER (LF = 10)
+    cmp byte [r12 + rbx], 10
+    je .finaliza
+
+    inc rbx ; conta o caracter lido
+
+    jmp .leitura
+
+.finaliza:
+    ; Coloca o NUL
+    mov byte [r12 + rbx], 0
+
+    mov rax, rbx ; retorna a quant de caracteres
+
+    pop r13
+    pop r12
+    pop rbx
+
+    pop rbp
+    ret
 
 
 ; ===== escreve_string =====
@@ -73,6 +135,7 @@ PERMISSAO equ 438 ; permissões do arquivo criado
 ;   Escreve na saída padrão (tela) a string terminada em NUL.
 ;   Usa tamanho_string para descobrir quantos bytes mandar para o sys_write.
 ;   Parâmetros: [rbp+16] = buffer
+;   Retorno: rax = resultado do sys_write
 
 escreve_string:
     push rbp                    ; guarda o rbp de quem chamou
@@ -93,9 +156,32 @@ escreve_string:
 
 
 ; ===== abre_arquivo =====
+; abre_arquivo(char* nome_arquivo, int modo_abertura)
+;   Abre um arquivo com sys_open (permissão 438).
+;   Parâmetros: [rbp+16] = nome_arquivo, [rbp+24] = modo_abertura
+;   Retorno: rax = descritor do arquivo (negativo se der erro)
+
+abre_arquivo:
+    push rbp
+    mov rbp, rsp
+
+    mov rdi, [rbp + 16]    ; nome do arquivo
+    mov rsi, [rbp + 24]    ; abertura
+    mov rdx, 438           ; permissões 
+    mov rax, 2             ; syscall open
+
+    syscall
+
+    pop rbp
+    ret
 
 
 ; ===== fecha_arquivo =====
+; fecha_arquivo(int descritor_arquivo)
+;   Fecha um arquivo previamente aberto (sys_close).
+;   Parâmetros: [rbp+16] = descritor_arquivo
+;   Retorno: rax = resultado do sys_close
+
 fecha_arquivo:
     push rbp ; coloca no topo da pilha o marcador de quem chamou
     mov rbp, rsp ; marcador fixo, copia o topo atual da pilha para rbp
@@ -105,11 +191,12 @@ fecha_arquivo:
     pop rbp ; o topo da pilha agora é o endereço de volta
     ret ; vai para o endereço de volta
 
+
 ; ===== le_byte_arquivo =====
-    ; le_byte_arquivo(int descritor_arquivo, char* byte_arq)
-    ;   Lê 1 byte do arquivo e guarda em byte_arq.
-    ;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = byte_arq
-    ;   Retorno: rax = bytes lidos (0 = fim do arquivo)
+; le_byte_arquivo(int descritor_arquivo, char* byte_arq)
+;   Lê 1 byte do arquivo e guarda em byte_arq.
+;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = byte_arq
+;   Retorno: rax = bytes lidos (0 = fim do arquivo)
 
 le_byte_arquivo:
     push rbp ; coloca no topo da pilha o marcador de quem chamou
@@ -122,11 +209,13 @@ le_byte_arquivo:
     pop rbp ; o topo da pilha agora é o endereço de volta
     ret ; vai para o endereço de volta
 
+
 ; ===== grava_string_arquivo =====
 ; grava_string_arquivo(int descritor_arquivo, char* buffer)
 ;   Grava no arquivo a string terminada em NUL, incluindo o LF, mas SEM o NUL.
 ;   Como tamanho_string não conta o NUL, o tamanho já sai certo.
 ;   Parâmetros: [rbp+16] = descritor_arquivo, [rbp+24] = buffer
+;   Retorno: rax = resultado do sys_write
 
 grava_string_arquivo:
     push rbp                    ; guarda o rbp de quem chamou
@@ -145,10 +234,12 @@ grava_string_arquivo:
     pop  rbp                    ; restaura o rbp de quem chamou
     ret                         ; volta ao chamador
 
+
 ; ===== gera_string_hexadecimal =====
 ; gera_string_hexadecimal(int valor, char* buffer)
 ;   Escreve em buffer: "0x" + dígitos hex maiúsculos + LF + NUL.
 ;   Parâmetros: [rbp+16] = valor, [rbp+24] = buffer
+;   Retorno: nada (o resultado fica no buffer)
 
 gera_string_hexadecimal:
     push rbp ; coloca no topo da pilha o marcador de quem chamou
@@ -197,6 +288,7 @@ gera_string_hexadecimal:
 ;   Conta quantos bytes existem antes do NUL e devolve esse tamanho em RAX.
 ;   O NUL não entra na contagem (o LF, se existir, entra).
 ;   Parâmetros: [rbp+16] = buffer
+;   Retorno: rax = tamanho da string
 
 tamanho_string:
     push rbp                    ; guarda o rbp de quem chamou
@@ -214,7 +306,7 @@ tamanho_string:
 .fim:
     pop  rbp                    ; restaura o rbp de quem chamou
     ret                         ; volta ao chamador, com o tamanho em RAX
-    
+
 
 ; ===== le_continuacao =====
 ; le_continuacao(int descritor_arquivo)
@@ -234,6 +326,7 @@ le_continuacao:
     and rax, 0x3F ; fica só com os 6 bits de dados
     pop rbp ; o topo da pilha agora é o endereço de volta
     ret ; vai para o endereço de volta
+
 
 ; ===== decodifica_2bytes =====
 ; decodifica_2bytes(int descritor_arquivo, int b0)
@@ -255,6 +348,7 @@ decodifica_2bytes:
     pop rbx ; devolve o valor original de rbx
     pop rbp ; o topo da pilha agora é o endereço de volta
     ret ; vai para o endereço de volta
+
 
 ; ===== decodifica_3bytes =====
 ; decodifica_3bytes(int descritor_arquivo, int b0)
@@ -281,6 +375,7 @@ decodifica_3bytes:
     pop rbx ; devolve o valor original de rbx
     pop rbp ; o topo da pilha agora é o endereço de volta
     ret ; vai para o endereço de volta
+
 
 ; ===== decodifica_4bytes =====
 ; decodifica_4bytes(int descritor_arquivo, int b0)
@@ -324,7 +419,8 @@ decodifica_4bytes:
     pop  rbx
     pop  rbp
     ret
-    
+
+
 ; ===== decodifica_utf8 =====
 ; decodifica_utf8(int descritor_arquivo)
 ;   Lê um caractere UTF-8 do arquivo e devolve o seu code point.
@@ -399,6 +495,7 @@ decodifica_utf8:
     pop  rbx
     pop  rbp
     ret
+
 
 ; ===== _start e fim_programa =====
 
