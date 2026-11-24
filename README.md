@@ -9,7 +9,7 @@ Programa em Assembly NASM para Linux 64 bits que lê um arquivo de texto em UTF-
 
 | Integrante | NUSP | GitHub | Responsabilidades |
 |---|---|---|---|
-| Isabela Neves Gonella | 17897490 | @isaneevess | _funções e partes que desenvol|
+| Isabela Neves Gonella | 17897490 | @isaneevess | Cabeçalho do `.asm` e constantes `equ`; funções `fecha_arquivo` e `gera_string_hexadecimal`; `_start` (leitura dos nomes dos arquivos e abertura de entrada e saída); `.gitignore` |
 | Jorge Carneiro Silva Junior | 17836928 | @JorgecsJR  | _funções e partes que desenvolveu_ |
 | Maria Júlia Costa de Lima | 17974116 | @Malia918273645 |Estrutura do repositório e Makefile; base do `.asm` com o esqueleto do professor; funções `le_byte_arquivo`, `le_continuacao`, `decodifica_2bytes` e `decodifica_3bytes`; testes isolados das funções e testes de fronteira do UTF-8|
 | Millena Nunes Cupolillo | 15757513 | @Mihcup | _funções e partes que desenvolveu_ |
