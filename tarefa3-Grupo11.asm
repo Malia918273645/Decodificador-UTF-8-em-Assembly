@@ -161,8 +161,8 @@ abre_arquivo:
 
     mov rdi, [rbp + 16]    ; nome do arquivo
     mov rsi, [rbp + 24]    ; abertura
-    mov rdx, 438           ; permissões 
-    mov rax, 2             ; syscall open
+    mov rdx, PERMISSAO     ; permissões 
+    mov rax, SYS_OPEN      ; syscall open
 
     syscall
 
