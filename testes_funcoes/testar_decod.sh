@@ -11,7 +11,7 @@ BUILD="$DIR/build"
 MARCA="; ===== _start e fim_programa ====="
 TEMPO_MAX="${TEMPO_MAX:-60}"   # segundos por caso (o WSL em /mnt/c e lento)
 
-[ -f "$ASM" ] || { echo "Nao achei $ASM"; exit 1; }
+[ -f "$ASM" ] || { echo "Nao achou $ASM"; exit 1; }
 [ -d "$DIR/casos" ] || python3 "$DIR/gera_casos.py" || exit 1
 mkdir -p "$BUILD"
 
