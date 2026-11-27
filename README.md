@@ -10,9 +10,10 @@ Programa em Assembly NASM para Linux 64 bits que lê um arquivo de texto em UTF-
 | Integrante | NUSP | GitHub | Responsabilidades |
 |---|---|---|---|
 | Isabela Neves Gonella | 17897490 | @isaneevess | Cabeçalho do `.asm` e constantes `equ`; funções `fecha_arquivo` e `gera_string_hexadecimal`; `_start` (leitura dos nomes dos arquivos e abertura de entrada e saída); `.gitignore` |
-| Jorge Carneiro Silva Junior | 17836928 | @JorgecsJR  | _funções e partes que desenvolveu_ |
+| Jorge Carneiro Silva Junior | 17836928 | @JorgecsJR | Funções `le_string` e `abre_arquivo`; `_start` (laço principal de decodificação, conversão e gravação até o fim do arquivo e fechamento dos arquivos com `fecha_arquivo`); testagem de comandos e padronização de comentários |
 | Maria Júlia Costa de Lima | 17974116 | @Malia918273645 |Estrutura do repositório e Makefile; base do `.asm` com o esqueleto do professor; funções `le_byte_arquivo`, `le_continuacao`, `decodifica_2bytes` e `decodifica_3bytes`; testes isolados das funções e testes de fronteira do UTF-8|
 | Millena Nunes Cupolillo | 15757513 | @Mihcup | Convenção de chamada (bloco de comentário), `global _start` e `section .text`, rótulo `fim_programa`; funções `escreve_string`, `grava_string_arquivo` e `tamanho_string`; `decodifica_utf8` e `decodifica_4bytes`; testes isolados de `decodifica_utf8` (1 a 4 bytes, fronteiras entre tamanhos, LF e arquivo vazio). |
+
 
 ## O que o programa faz
 
